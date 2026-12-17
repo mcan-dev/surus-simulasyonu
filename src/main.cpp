@@ -7,6 +7,8 @@
 #include "efektler.h"
 #include "telemetri.h"
 #include "cizim.h"
+#include "motor.h"
+#include "ses.h"
 
 int main() {
     SetConfigFlags(FLAG_MSAA_4X_HINT | FLAG_VSYNC_HINT);
@@ -28,6 +30,9 @@ int main() {
     Sound carpmaSesi = carpmaSesiOlustur();
     Telemetri telemetri;
     float hassasiyet = 1.0f;                                 // 1/2 tuslariyla ayarlanir
+    Motor motor;
+    LastikIzleri izler;
+    sesBaslat();                                             // motor ve lastik sesi
 
     Camera3D kamera = { 0 };
     kamera.up = { 0.0f, 1.0f, 0.0f };
@@ -50,6 +55,7 @@ int main() {
         if (IsKeyPressed(KEY_TWO)) hassasiyet = fminf(1.6f, hassasiyet + 0.1f);
         if (IsKeyPressed(KEY_L))   kayitBaslatDurdur(telemetri);
         if (IsKeyPressed(KEY_G))   telemetri.grafikAcik = !telemetri.grafikAcik;
+        if (IsKeyPressed(KEY_M))   sesAcKapat();
         if (IsKeyPressed(KEY_R)) {
             arac = BASLANGIC;
             float rekor = yaris.enIyiTur;
@@ -58,6 +64,8 @@ int main() {
             hasar = Hasar{};
             parcaciklar.clear();
             trafik = trafikOlustur(pist);
+            motor = Motor{};
+            izler = LastikIzleri{};
         }
         if (IsKeyPressed(KEY_C)) {
             if (kameraModu == KameraModu::Takip)       kameraModu = KameraModu::Kokpit;
@@ -111,7 +119,12 @@ int main() {
         dumanCikar(parcaciklar, arac, hasar, dt);
         parcaciklariGuncelle(parcaciklar, dt);
         yarisiGuncelle(yaris, arac, g, pist, dt);
-        telemetriGuncelle(telemetri, arac, g, hasar, yolda, dt);
+        motoruGuncelle(motor, arac, g, dt);
+        float kayma = kaymaSiddeti(arac, g, yolda);
+        lastikIzleriGuncelle(izler, arac, kayma, dt);
+        sesGuncelle(motor.devir, motorYuku(motor, g), kayma, arac.hiz);
+        bool frende = (g.gaz < 0.0f && arac.hiz > 0.5f);     // ileri giderken S: fren lambasi yanar
+        telemetriGuncelle(telemetri, arac, g, hasar, motor, yolda, dt);
         kamerayiAyarla(kamera, arac, kameraModu, dt);
         Camera3D cizimKamerasi = sarsintiEkle(kamera, hasar.sarsinti);
 
@@ -121,22 +134,24 @@ int main() {
 
         BeginMode3D(cizimKamerasi);
             zemindekileriCiz(pist, agaclar);
+            izleriCiz(izler);                                // zeminden hemen sonra
             agaclariCiz(agaclar);
             kapilariCiz(pist, yaris);
             trafigiCiz(trafik, arabaModeli);
             if (kameraModu != KameraModu::Kokpit) {
-                if (arabaModeli.yuklendi) arabaModeliCiz(arabaModeli, arac, hasar);
+                if (arabaModeli.yuklendi) arabaModeliCiz(arabaModeli, arac, hasar, frende);
                 else                      kutuArabaCiz(arac, hasar);
             }
             parcaciklariCiz(parcaciklar);
         EndMode3D();
 
-        if (kameraModu == KameraModu::Kokpit) kokpitCiz(arac, hasar);
+        if (kameraModu == KameraModu::Kokpit) kokpitCiz(arac, hasar, motor);
         if (hasar.flas > 0.0f) {
             DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(), Fade(RED, fminf(0.5f, hasar.flas)));
         }
 
         DrawText(TextFormat("Hiz: %.0f km/sa", arac.hiz * 3.6f), 20, 20, 30, BLACK);
+        DrawText(TextFormat("Vites %s   %4.0f d/dk", vitesYazisi(motor), motor.devir), 260, 26, 22, DARKGRAY);
         DrawText(yolda ? "Yolda" : "Toprakta (yavaslarsin)", 20, 55, 20, yolda ? DARKGRAY : MAROON);
         DrawText(TextFormat("Teker acisi: %.1f derece   Hassasiyet: %.1f", arac.direksiyonAci * RAD2DEG, hassasiyet),
                  20, 80, 20, DARKGRAY);
@@ -147,8 +162,9 @@ int main() {
         if (!arabaModeli.yuklendi) {
             DrawText("resources/araba.glb bulunamadi: kutu araba ciziliyor", 20, 225, 18, MAROON);
         }
-        DrawText("W/S gaz/fren  A/D direksiyon  1/2 hassasiyet  C kamera  G grafik  L kayit  T model  R basa don",
+        DrawText("W/S gaz/fren  A/D direksiyon  1/2 hassasiyet  C kamera  G grafik  L kayit  M ses  T model  R basa don",
                  20, 690, 20, DARKGRAY);
+        if (!sesAcikMi()) DrawText("SES KAPALI (M)", 1050, 640, 20, MAROON);
         DrawFPS(1180, 20);
         EndDrawing();
     }
@@ -156,6 +172,7 @@ int main() {
     // dongu bitti ama kayit acik kaldiysa kaybolmasin
     if (telemetri.kayitta) kayitBaslatDurdur(telemetri);
 
+    sesKapat();
     UnloadSound(carpmaSesi);
     CloseAudioDevice();
     if (arabaModeli.yuklendi) UnloadModel(arabaModeli.model);

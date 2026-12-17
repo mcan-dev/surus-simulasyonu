@@ -9,7 +9,8 @@ struct TrafikAraci {
     float istenenHiz = 0.0f;    // m/s
     float hiz = 0.0f;           // m/s
     float bekleme = 0.0f;       // carpismadan sonra surucu fren yapip bekler (s)
-    float hasar = 0.0f;         // 0-100, trafik araclari da hasar aliyor
+    float hasar = 0.0f;
+    float tekerDonus = 0.0f;    // tekerleklerin yuvarlanma acisi (radyan)         // 0-100, trafik araclari da hasar aliyor
     Color renk = WHITE;
     Vector3 konum = { 0.0f, 0.0f, 0.0f };
     float aci = 0.0f;           // radyan

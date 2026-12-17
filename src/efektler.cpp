@@ -74,3 +74,39 @@ Sound carpmaSesiOlustur() {
     UnloadWave(dalga);
     return ses;
 }
+
+// Lastik ne zaman kayar/cigliklar?
+// 1) Virajda yanal ivme yuksekse (v^2 / R; bisiklet modelinde v^2 * tan(aci) / L)
+// 2) Hizliyken sert frende
+float kaymaSiddeti(const Arac& a, const Girdi& g, bool yolda) {
+    float yanalIvme = fabsf(a.hiz * a.hiz * tanf(a.direksiyonAci) / DINGIL_MESAFESI);   // m/s^2
+    float kayma = Clamp((yanalIvme - 12.0f) / 10.0f, 0.0f, 1.0f);
+    if (g.gaz < 0.0f && a.hiz > 8.0f) {
+        kayma = fmaxf(kayma, Clamp((a.hiz - 8.0f) / 15.0f, 0.0f, 1.0f));
+    }
+    if (!yolda) kayma *= 0.3f;              // toprakta lastik cigliklamaz
+    return kayma;
+}
+
+void lastikIzleriGuncelle(LastikIzleri& iz, const Arac& a, float kayma, float dt) {
+    for (IzParcasi& p : iz.parcalar) p.omur -= dt;
+    while (!iz.parcalar.empty() && iz.parcalar.front().omur <= 0.0f) {
+        iz.parcalar.pop_front();                    // en eski iz en basta: oradan sil
+    }
+
+    Vector3 sol = yereldenDunyaya(a, {  0.8f, 0.0f, -1.35f });   // arka tekerler
+    Vector3 sag = yereldenDunyaya(a, { -0.8f, 0.0f, -1.35f });
+
+    if (kayma > 0.25f) {
+        if (iz.izSuruyor) {                         // onceki karedeki yerden simdikine cizgi
+            iz.parcalar.push_back({ iz.oncekiSol, sol, IZ_OMRU });
+            iz.parcalar.push_back({ iz.oncekiSag, sag, IZ_OMRU });
+            while (iz.parcalar.size() > 4000) iz.parcalar.pop_front();   // bellek siniri
+        }
+        iz.izSuruyor = true;
+    } else {
+        iz.izSuruyor = false;
+    }
+    iz.oncekiSol = sol;
+    iz.oncekiSag = sag;
+}

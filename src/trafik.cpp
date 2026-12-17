@@ -76,6 +76,7 @@ void trafigiGuncelle(std::vector<TrafikAraci>& liste, const Pist& p, const Arac&
         if (tr.t >= N) tr.t -= N;
         if (tr.t < 0.0f) tr.t += N;
 
+        tr.tekerDonus = fmodf(tr.tekerDonus + tr.hiz / TEKER_YARICAP * dt, 2.0f * PI);
         pisteYerlestir(p, tr);
     }
 }

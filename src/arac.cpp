@@ -7,7 +7,7 @@
 // Bisiklet modelinde yanal ivme = v^2 / R ve R = L / tan(aci)  =>  tan(aci) = L * a / v^2
 float azamiDireksiyonAcisi(float hiz) {
     const float EN_BUYUK = 35.0f * DEG2RAD;       // dururken tekerlekler 35 dereceye kadar doner
-    const float YANAL_IVME = 27.0f;               // m/s^2, tutunma siniri (gercekci deger: 9)
+    const float YANAL_IVME = 30.0f;               // m/s^2, tutunma siniri (gercekci deger: 9)
     float v2 = hiz * hiz;
     if (v2 < 0.01f) return EN_BUYUK;
     return fminf(EN_BUYUK, atanf(DINGIL_MESAFESI * YANAL_IVME / v2));

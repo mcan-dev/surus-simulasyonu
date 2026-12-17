@@ -2,7 +2,8 @@
 #include "telemetri.h"
 #include <fstream>          // std::ofstream: dosyaya yazma
 
-void telemetriGuncelle(Telemetri& t, const Arac& a, const Girdi& g, const Hasar& h, bool yolda, float dt) {
+void telemetriGuncelle(Telemetri& t, const Arac& a, const Girdi& g, const Hasar& h, const Motor& m,
+                       bool yolda, float dt) {
     t.zaman += dt;
     t.mesajSuresi = fmaxf(0.0f, t.mesajSuresi - dt);
 
@@ -19,6 +20,8 @@ void telemetriGuncelle(Telemetri& t, const Arac& a, const Girdi& g, const Hasar&
     o.simit = a.direksiyonKonumu;
     o.direksiyonDerece = a.direksiyonAci * RAD2DEG;
     o.gaz = g.gaz;
+    o.devir = m.devir;
+    o.vites = m.vites;
     o.hasar = h.yuzde;
     o.yolda = yolda;
 
@@ -34,10 +37,10 @@ static bool csvYaz(const std::string& dosyaAdi, const std::vector<Ornek>& kayit)
     std::ofstream dosya(dosyaAdi);             // dosyayi ac (varsa ustune yazar)
     if (!dosya.is_open()) return false;
 
-    dosya << "zaman_s,x_m,z_m,hiz_kmsa,simit,teker_aci_derece,gaz,hasar_yuzde,yolda\n";
+    dosya << "zaman_s,x_m,z_m,hiz_kmsa,simit,teker_aci_derece,gaz,devir_rpm,vites,hasar_yuzde,yolda\n";
     for (const Ornek& o : kayit) {
         dosya << o.zaman << ',' << o.x << ',' << o.z << ',' << o.hizKmSa << ',' << o.simit << ','
-              << o.direksiyonDerece << ',' << o.gaz << ',' << o.hasar << ','
+              << o.direksiyonDerece << ',' << o.gaz << ',' << o.devir << ',' << o.vites << ',' << o.hasar << ','
               << (o.yolda ? 1 : 0) << '\n';
     }
     return true;
